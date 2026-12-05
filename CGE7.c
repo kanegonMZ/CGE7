@@ -1841,9 +1841,8 @@ void treatmenu(HWND hwnd, HMENU hMenu) {
 		    EnableMenuItem(hMenu, id, (selection) ? MF_ENABLED : MF_GRAYED);
 		    break;
 		case IDM_COPY_TEXT_WIDTH:
-		    CheckMenuRadioItem(hMenu, IDM_COPY_TEXT_WIDTH, IDM_COPY_TEXT_COUNT,
-			textCopyMode == COPY_TEXT_DEFB_WIDTH ? IDM_COPY_TEXT_WIDTH : IDM_COPY_TEXT_COUNT,
-			MF_BYCOMMAND);
+		    CheckMenuRadioItem(hMenu, IDM_COPY_TEXT_WIDTH, IDM_COPY_TEXT_GROUPED,
+			IDM_COPY_TEXT_WIDTH + textCopyMode - COPY_TEXT_DEFB_WIDTH, MF_BYCOMMAND);
 		    break;
 		case IDM_PASTE:
 		    EnableMenuItem(hMenu, id, (check_clipboard(hwnd)) ? MF_ENABLED : MF_GRAYED);
@@ -2114,8 +2113,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 		    case IDM_COPY_DEFB:
 			if (selection) {
 			    int mode = LOWORD(wParam) == IDM_COPY_DEFB ? textCopyMode : COPY_TEXT_LEGACY;
+			    int w = selx2-selx1+1;
+
+			    if (mode == COPY_TEXT_DEFB_GROUPED && textCopyBytes > 0 && textCopyBytes < w) {
+				MessageBox(hwnd, "選択範囲の横幅以上のバイト数、または 0 を指定してください。",
+				    "DEFB形式でコピー", MB_OK | MB_ICONEXCLAMATION);
+				return 0;
+			    }
 			    if (floater) {
-				floater_to_clipboard(hwnd, selx2-selx1+1, sely2-sely1+1, mode);
+				floater_to_clipboard(hwnd, w, sely2-sely1+1, mode);
 			    } else {
 				send_to_clipboard(hwnd, selx1, sely1, selx2, sely2, mode);
 				hide_selection();
@@ -2128,9 +2134,11 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 			return 0;
 
 		    case IDM_COPY_TEXT_COUNT:
+		    case IDM_COPY_TEXT_GROUPED:
 			if (DialogBox(hInst, MAKEINTRESOURCE(IDD_COPY_TEXT_COUNT),
 			    hwnd, CopyTextCountDlgProc) == IDOK)
-			    textCopyMode = COPY_TEXT_DEFB_COUNT;
+			    textCopyMode = LOWORD(wParam) == IDM_COPY_TEXT_GROUPED
+				? COPY_TEXT_DEFB_GROUPED : COPY_TEXT_DEFB_COUNT;
 			return 0;
 
 		    case IDM_CUT:

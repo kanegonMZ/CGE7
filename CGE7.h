@@ -55,6 +55,7 @@
 #define IDM_COPY_DEFB	1033
 #define IDM_COPY_TEXT_WIDTH	1035
 #define IDM_COPY_TEXT_COUNT	1036
+#define IDM_COPY_TEXT_GROUPED	1037
 
 #define	IDM_GRID	1040
 #define	IDM_EXPAND	1041
@@ -141,6 +142,7 @@
 #define COPY_TEXT_LEGACY	0
 #define COPY_TEXT_DEFB_WIDTH	1
 #define COPY_TEXT_DEFB_COUNT	2
+#define COPY_TEXT_DEFB_GROUPED	3
 
 extern int textCopyMode;
 extern int textCopyBytes;

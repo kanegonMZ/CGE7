@@ -60,7 +60,7 @@ void load_config() {
 
 	}
 
-	if (textCopyMode != COPY_TEXT_DEFB_WIDTH && textCopyMode != COPY_TEXT_DEFB_COUNT)
+	if (textCopyMode < COPY_TEXT_DEFB_WIDTH || textCopyMode > COPY_TEXT_DEFB_GROUPED)
 	    textCopyMode = COPY_TEXT_DEFB_COUNT;
 	if (textCopyBytes < 0) textCopyBytes = 16;
 

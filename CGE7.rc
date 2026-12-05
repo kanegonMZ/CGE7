@@ -40,6 +40,7 @@ CGE7Menu MENU DISCARDABLE
         {
             MENUITEM "DEFB（選択範囲の横幅で改行）", IDM_COPY_TEXT_WIDTH
             MENUITEM "DEFB（指定バイト数で改行）...", IDM_COPY_TEXT_COUNT, CHECKED
+            MENUITEM "DEFB（指定バイト数以内で行をまとめる）...", IDM_COPY_TEXT_GROUPED
         }
         MENUITEM "画像でコピー",		IDM_BITMAPCOPY,	GRAYED
         MENUITEM "マーク箇所は透明",		IDM_MARKISTP

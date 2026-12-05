@@ -90,19 +90,25 @@ static void copy_text(HWND hwnd, const int *codes, const int *attributes,
 	const int *plane;
 	HGLOBAL memory;
 	char *text, *p;
-	int defb, columns, count, lines, length, section, i, index;
+	int defb, grouped, columns, count, lines, length, section, i, index;
 
 	if (w < 1 || w > 40 || h < 1 || h > 25 ||
 	    x < 0 || x + w > 40 || y < 0 || y + h > 25) return;
 
-	defb = (mode == COPY_TEXT_DEFB_WIDTH || mode == COPY_TEXT_DEFB_COUNT);
+	defb = mode != COPY_TEXT_LEGACY;
+	grouped = mode == COPY_TEXT_DEFB_GROUPED;
 	count = w*h;
 	columns = 16;
 	if (mode == COPY_TEXT_DEFB_WIDTH) columns = w;
-	if (mode == COPY_TEXT_DEFB_COUNT) columns = textCopyBytes;
+	if (mode == COPY_TEXT_DEFB_COUNT || grouped) columns = textCopyBytes;
+	if (grouped && columns > 0) {
+	    columns -= columns % w;
+	    if (columns == 0) return;
+	}
 	if (columns <= 0 || columns > count) columns = count;
 	lines = (count + columns - 1) / columns;
 	length = 16 + 2*(defb ? 4*count + 7*lines : 3*count);
+	if (grouped) length += 2*(h - 1);
 	memory = GlobalAlloc(GHND, length);
 	if (!memory) return;
 	text = (char *)GlobalLock(memory);
@@ -124,6 +130,7 @@ static void copy_text(HWND hwnd, const int *codes, const int *attributes,
 		    *p++ = '\n';
 		} else {
 		    *p++ = defb ? ',' : ' ';
+		    if (grouped && (i + 1) % w == 0) *p++ = ' ';
 		}
 	    }
 	}
