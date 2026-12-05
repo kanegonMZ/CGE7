@@ -1831,7 +1831,7 @@ void treatmenu(HWND hwnd, HMENU hMenu) {
 	for (pos = 0; pos < cnt; pos++) {
 	    switch (id = GetMenuItemID(hMenu, pos)) {
 		case IDM_COPY:
-		case IDM_COPY_TEXT:
+		case IDM_COPY_DEFB:
 		case IDM_CUT:
 		case IDM_FILL:
 		case IDM_HREVERSE:
@@ -1840,11 +1840,10 @@ void treatmenu(HWND hwnd, HMENU hMenu) {
 		case IDM_BITMAPCOPY:
 		    EnableMenuItem(hMenu, id, (selection) ? MF_ENABLED : MF_GRAYED);
 		    break;
-		case IDM_COPY_TEXT_LEGACY:
 		case IDM_COPY_TEXT_WIDTH:
-		case IDM_COPY_TEXT_COUNT:
-		    CheckMenuRadioItem(hMenu, IDM_COPY_TEXT_LEGACY, IDM_COPY_TEXT_COUNT,
-			IDM_COPY_TEXT_LEGACY + textCopyMode, MF_BYCOMMAND);
+		    CheckMenuRadioItem(hMenu, IDM_COPY_TEXT_WIDTH, IDM_COPY_TEXT_COUNT,
+			textCopyMode == COPY_TEXT_DEFB_WIDTH ? IDM_COPY_TEXT_WIDTH : IDM_COPY_TEXT_COUNT,
+			MF_BYCOMMAND);
 		    break;
 		case IDM_PASTE:
 		    EnableMenuItem(hMenu, id, (check_clipboard(hwnd)) ? MF_ENABLED : MF_GRAYED);
@@ -2112,9 +2111,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 	    case WM_COMMAND:
 		switch (LOWORD(wParam)) {
 		    case IDM_COPY:
-		    case IDM_COPY_TEXT:
+		    case IDM_COPY_DEFB:
 			if (selection) {
-			    int mode = LOWORD(wParam) == IDM_COPY_TEXT ? textCopyMode : COPY_TEXT_LEGACY;
+			    int mode = LOWORD(wParam) == IDM_COPY_DEFB ? textCopyMode : COPY_TEXT_LEGACY;
 			    if (floater) {
 				floater_to_clipboard(hwnd, selx2-selx1+1, sely2-sely1+1, mode);
 			    } else {
@@ -2122,10 +2121,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 				hide_selection();
 			    }
 			}
-			return 0;
-
-		    case IDM_COPY_TEXT_LEGACY:
-			textCopyMode = COPY_TEXT_LEGACY;
 			return 0;
 
 		    case IDM_COPY_TEXT_WIDTH:

@@ -6,7 +6,7 @@
 
 char INIFilePath[MAX_PATH];
 
-int textCopyMode = COPY_TEXT_LEGACY;
+int textCopyMode = COPY_TEXT_DEFB_COUNT;
 int textCopyBytes = 16;
 
 extern int showgrid;
@@ -35,7 +35,7 @@ struct {
 	{ "MarkIsTransparent",&mark_is_tp, 0,	NULL },
 	{ "ShowStatusBar",&showstatusbar, 0,	NULL },
 	{ "GridType",	&gridtype,	1,	NULL },
-	{ "TextCopyMode", &textCopyMode, COPY_TEXT_LEGACY, NULL },
+	{ "TextCopyMode", &textCopyMode, COPY_TEXT_DEFB_COUNT, NULL },
 	{ "TextCopyBytes", &textCopyBytes, 16, NULL },
 	{ NULL,		NULL,		0,	NULL }
 };
@@ -60,8 +60,8 @@ void load_config() {
 
 	}
 
-	if (textCopyMode < COPY_TEXT_LEGACY || textCopyMode > COPY_TEXT_DEFB_COUNT)
-	    textCopyMode = COPY_TEXT_LEGACY;
+	if (textCopyMode != COPY_TEXT_DEFB_WIDTH && textCopyMode != COPY_TEXT_DEFB_COUNT)
+	    textCopyMode = COPY_TEXT_DEFB_COUNT;
 	if (textCopyBytes < 0) textCopyBytes = 16;
 
 	for (i=0; i<9; i++) {

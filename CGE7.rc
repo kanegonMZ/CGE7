@@ -35,12 +35,11 @@ CGE7Menu MENU DISCARDABLE
         MENUITEM "切り取り\aCtrl+X",		IDM_CUT,	GRAYED
         MENUITEM "コピー\aCtrl+C",		IDM_COPY,	GRAYED
         MENUITEM "貼り付け\aCtrl+V",		IDM_PASTE,	GRAYED
-        MENUITEM "テキストでコピー\aCtrl+Shift+C", IDM_COPY_TEXT, GRAYED
-        POPUP "テキストのコピー形式"
+        MENUITEM "DEFB形式でコピー\aCtrl+Shift+C", IDM_COPY_DEFB, GRAYED
+        POPUP "DEFB形式の改行設定"
         {
-            MENUITEM "従来形式", IDM_COPY_TEXT_LEGACY, CHECKED
             MENUITEM "DEFB（選択範囲の横幅で改行）", IDM_COPY_TEXT_WIDTH
-            MENUITEM "DEFB（指定バイト数で改行）...", IDM_COPY_TEXT_COUNT
+            MENUITEM "DEFB（指定バイト数で改行）...", IDM_COPY_TEXT_COUNT, CHECKED
         }
         MENUITEM "画像でコピー",		IDM_BITMAPCOPY,	GRAYED
         MENUITEM "マーク箇所は透明",		IDM_MARKISTP
@@ -128,7 +127,7 @@ myAccel ACCELERATORS DISCARDABLE
 {
     "X",            IDM_CUT,		VIRTKEY, CONTROL, NOINVERT
     "C",            IDM_COPY,		VIRTKEY, CONTROL, NOINVERT
-    "C",            IDM_COPY_TEXT,	VIRTKEY, CONTROL, SHIFT, NOINVERT
+    "C",            IDM_COPY_DEFB,	VIRTKEY, CONTROL, SHIFT, NOINVERT
     "V",            IDM_PASTE,		VIRTKEY, CONTROL, NOINVERT
     "A",            IDM_SELALL,		VIRTKEY, CONTROL, NOINVERT
     "Z",            IDM_UNDO,		VIRTKEY, CONTROL, NOINVERT
