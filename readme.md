@@ -1,6 +1,7 @@
 # CGE7
 
 CGE7 は、SHARP MZ-700 向けのキャラクターグラフィックを編集する Windows アプリです。40×25 文字の画面で、ディスプレイコードとアトリビュートを編集できます。
+youkan 氏による MZ-700 Character Graphics Editor をベースにしています。[youkan700/CGE7](https://github.com/youkan700/CGE7)
 
 ## 主な機能
 
