@@ -2,6 +2,8 @@
 	save/load files
  ======================================================================*/
 #include <windows.h>
+#include <ctype.h>
+#include <string.h>
 #include "CGE7.h"
 
 extern int TATE;
@@ -82,230 +84,192 @@ int load_CGEdit(char *buf) {
 
 /*----------------------------------------------------------------------
 	clipboard
-	format:
-	  xx,yy			(decimal)
-	  dd dd dd dd ...	(hex, xxx*yyy counts)
  ----------------------------------------------------------------------*/
-void send_to_clipboard(HWND hwnd, int x1, int y1, int x2, int y2) {
-	HGLOBAL hG;
-	char *p;
-	int len, l, c;
-	int i, j, w, h;
-	w = (x2-x1+1);
-	h = (y2-y1+1);
-	len = w*h*3;				/* length of data string */
-	len += (len + 15) >> 4;			/* add size of CR+LF */
-	len *= 2;				/* chr + attr */
-	len += 8;				/* add width&height, CR+LF, EOF */
-	hG = GlobalAlloc(GHND, len);
-	p = (char *)GlobalLock(hG);
-	p += wsprintf(p, "%2d %2d\n", w, h);
-	/* chr */
-	c = 0;
-	for (i = y1; i <= y2; i++) {
-	    for (j = x1; j <= x2; j++) {
-		p += wsprintf(p, "%02X ", chr[i*40+j]);
-		c++;
-		if (c == 16) {
-		    c = 0;
-		    p--;
-		    p += wsprintf(p, "\n");
+static void copy_text(HWND hwnd, const int *codes, const int *attributes,
+		      int x, int y, int w, int h, int mode) {
+	const int *plane;
+	HGLOBAL memory;
+	char *text, *p;
+	int defb, columns, count, lines, length, section, i, index;
+
+	if (w < 1 || w > 40 || h < 1 || h > 25 ||
+	    x < 0 || x + w > 40 || y < 0 || y + h > 25) return;
+
+	defb = (mode == COPY_TEXT_DEFB_WIDTH || mode == COPY_TEXT_DEFB_COUNT);
+	count = w*h;
+	columns = 16;
+	if (mode == COPY_TEXT_DEFB_WIDTH) columns = w;
+	if (mode == COPY_TEXT_DEFB_COUNT) columns = textCopyBytes;
+	if (columns <= 0 || columns > count) columns = count;
+	lines = (count + columns - 1) / columns;
+	length = 16 + 2*(defb ? 4*count + 7*lines : 3*count);
+	memory = GlobalAlloc(GHND, length);
+	if (!memory) return;
+	text = (char *)GlobalLock(memory);
+	if (!text) {
+	    GlobalFree(memory);
+	    return;
+	}
+
+	p = text + (defb ? wsprintf(text, "\tDEFB\t%d,%d\r\n", w, h)
+			 : wsprintf(text, "%2d %2d\n", w, h));
+	for (section = 0; section < 2; section++) {
+	    plane = section == 0 ? codes : attributes;
+	    for (i = 0; i < count; i++) {
+		if (defb && i % columns == 0) p += wsprintf(p, "\tDEFB\t");
+		index = (y + i/w)*40 + x + i%w;
+		p += wsprintf(p, defb ? "$%02X" : "%02X", plane[index] & 0xff);
+		if ((i + 1) % columns == 0 || i + 1 == count) {
+		    if (defb) *p++ = '\r';
+		    *p++ = '\n';
+		} else {
+		    *p++ = defb ? ',' : ' ';
 		}
 	    }
 	}
-	if (c != 0) {
-	    c = 0;
-	    p--;
-	    p += wsprintf(p, "\n");
-	}
-	/* attr */
-	c = 0;
-	for (i = y1; i <= y2; i++) {
-	    for (j = x1; j <= x2; j++) {
-		p += wsprintf(p, "%02X ", atr[i*40+j]);
-		c++;
-		if (c == 16) {
-		    c = 0;
-		    p--;
-		    p += wsprintf(p, "\n");
-		}
-	    }
-	}
-	if (c != 0) {
-	    c = 0;
-	    p--;
-	    p += wsprintf(p, "\n");
-	}
-	GlobalUnlock(hG);
+	*p = '\0';
+	GlobalUnlock(memory);
 	if (!OpenClipboard(hwnd)) {
-	    GlobalFree(hG);
+	    GlobalFree(memory);
 	    return;
 	}
 	EmptyClipboard();
-	SetClipboardData(CF_TEXT, hG);
+	if (!SetClipboardData(CF_TEXT, memory)) GlobalFree(memory);
 	CloseClipboard();
 }
-void floater_to_clipboard(HWND hwnd, int w, int h) {
-	HGLOBAL hG;
-	char *p;
-	int len, l, c;
-	int i, j;
-	len = w*h*3;				/* length of data string */
-	len += (len + 15) >> 4;			/* add size of CR+LF */
-	len *= 2;				/* chr + attr */
-	len += 8;				/* add width&height, CR+LF, EOF */
-	hG = GlobalAlloc(GHND, len);
-	p = (char *)GlobalLock(hG);
-	p += wsprintf(p, "%2d %2d\n", w, h);
-	/* chr */
-	c = 0;
-	for (i = 0; i < h; i++) {
-	    for (j = 0; j < w; j++) {
-		p += wsprintf(p, "%02X ", floaterchr[i*40+j]);
-		c++;
-		if (c == 16) {
-		    c = 0;
-		    p--;
-		    p += wsprintf(p, "\n");
-		}
-	    }
-	}
-	if (c != 0) {
-	    c = 0;
-	    p--;
-	    p += wsprintf(p, "\n");
-	}
-	/* attr */
-	c = 0;
-	for (i = 0; i < h; i++) {
-	    for (j = 0; j < w; j++) {
-		p += wsprintf(p, "%02X ", floateratr[i*40+j]);
-		c++;
-		if (c == 16) {
-		    c = 0;
-		    p--;
-		    p += wsprintf(p, "\n");
-		}
-	    }
-	}
-	if (c != 0) {
-	    c = 0;
-	    p--;
-	    p += wsprintf(p, "\n");
-	}
-	GlobalUnlock(hG);
-	if (!OpenClipboard(hwnd)) {
-	    GlobalFree(hG);
-	    return;
-	}
-	EmptyClipboard();
-	SetClipboardData(CF_TEXT, hG);
-	CloseClipboard();
+
+void send_to_clipboard(HWND hwnd, int x1, int y1, int x2, int y2, int mode) {
+	copy_text(hwnd, chr, atr, x1, y1, x2-x1+1, y2-y1+1, mode);
 }
-char *skipspaces(char *p) {
-	char c;
-	while (1) {
-	    c = *p;
-	    if (c == 0) return p;
-	    if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') ||
-		(c >= 'A' && c <= 'Z')) return p;
-	    p++;
-	}
+
+void floater_to_clipboard(HWND hwnd, int w, int h, int mode) {
+	copy_text(hwnd, floaterchr, floateratr, 0, 0, w, h, mode);
 }
-char *get_dec(char *p, int *ip) {
-	int i;
-	p = skipspaces(p);
-	i = 0;
-	while (*p >= '0' && *p <= '9') {
-	    i *= 10;
-	    i += (int)(*p - '0');
-	    p++;
-	}
-	*ip = i;
+
+static const char *skip_legacy_separator(const char *p) {
+	while (*p && !isalnum((unsigned char)*p)) p++;
 	return p;
 }
-char *get_hex(char *p, int *ip) {
-	char c;
-	int i;
-	p = skipspaces(p);
-	*ip = 0;
-	while (1) {
-	    c = *p;
-	    if (c == 0) return p;
-	    if (*p >= '0' && *p <= '9') {
-		i = (int)(c - '0');
-	    } else if (c >= 'a' && c <= 'z') {
-		i = (int)(c - 'a' + 10);
-	    } else if (c >= 'A' && c <= 'Z') {
-		i = (int)(c - 'A' + 10);
-	    } else return p;
-	    *ip = ((*ip)<<4) + i;
+
+static const char *skip_horizontal_space(const char *p) {
+	while (*p == ' ' || *p == '\t') p++;
+	return p;
+}
+
+static const char *read_number(const char *p, int base, int max, int *value) {
+	const char *start = p;
+	int digit, number = 0;
+
+	while (*p) {
+	    if (*p >= '0' && *p <= '9') digit = *p - '0';
+	    else if (base == 16 && isxdigit((unsigned char)*p))
+		digit = toupper((unsigned char)*p) - 'A' + 10;
+	    else break;
+	    number = number*base + digit;
+	    if (number > max) return NULL;
 	    p++;
 	}
+	if (p == start) return NULL;
+	*value = number;
+	return p;
 }
+
+static const char *skip_defb(const char *p) {
+	static const char directive[] = "DEFB";
+	int i;
+
+	p = skip_horizontal_space(p);
+	for (i = 0; directive[i]; i++, p++) {
+	    if (toupper((unsigned char)*p) != directive[i]) return NULL;
+	}
+	if (*p != ' ' && *p != '\t') return NULL;
+	return skip_horizontal_space(p);
+}
+
+static const char *finish_defb_line(const char *p) {
+	p = skip_horizontal_space(p);
+	if (*p == ';') {
+	    while (*p && *p != '\r' && *p != '\n') p++;
+	}
+	if (*p && *p != '\r' && *p != '\n') return NULL;
+	while (isspace((unsigned char)*p)) p++;
+	return p;
+}
+
+static int read_defb(const char *p, int *width, int *height, unsigned char *data) {
+	const char *start;
+	int section, count, i, value;
+
+	p = read_number(p, 10, 40, width);
+	if (!p || !*width) return 0;
+	p = skip_horizontal_space(p);
+	if (*p++ != ',') return 0;
+	p = read_number(skip_horizontal_space(p), 10, 25, height);
+	if (!p || !*height) return 0;
+	p = finish_defb_line(p);
+	count = *width * *height;
+
+	for (section = 0; section < 2; section++) {
+	    i = 0;
+	    while (i < count) {
+		if (!p || !(p = skip_defb(p))) return 0;
+		for (;;) {
+		    if (*p++ != '$') return 0;
+		    start = p;
+		    p = read_number(p, 16, 255, &value);
+		    if (!p || p - start != 2) return 0;
+		    if (data) data[section*count + i] = (unsigned char)value;
+		    i++;
+		    p = skip_horizontal_space(p);
+		    if (*p != ',') break;
+		    if (i == count) return 0;
+		    p = skip_horizontal_space(p + 1);
+		}
+		p = finish_defb_line(p);
+	    }
+	}
+	return p && !*p;
+}
+
+static int read_legacy(const char *p, int *width, int *height, unsigned char *data) {
+	int count, i, value;
+
+	p = read_number(skip_legacy_separator(p), 10, 40, width);
+	if (!p || !*width) return 0;
+	p = read_number(skip_legacy_separator(p), 10, 25, height);
+	if (!p || !*height) return 0;
+	count = *width * *height * 2;
+	for (i = 0; i < count; i++) {
+	    p = read_number(skip_legacy_separator(p), 16, 255, &value);
+	    if (!p || isalnum((unsigned char)*p)) return 0;
+	    if (data) data[i] = (unsigned char)value;
+	}
+	return 1;
+}
+
+int receive_from_clipboard(HWND hwnd, int *width, int *height, unsigned char *data) {
+	HGLOBAL memory;
+	const char *text, *defb;
+	int result = 0;
+
+	if (!IsClipboardFormatAvailable(CF_TEXT) || !OpenClipboard(hwnd)) return 0;
+	memory = GetClipboardData(CF_TEXT);
+	if (memory && (text = (const char *)GlobalLock(memory)) != NULL) {
+	    if (memchr(text, '\0', GlobalSize(memory))) {
+		while (isspace((unsigned char)*text)) text++;
+		defb = skip_defb(text);
+		result = defb ? read_defb(defb, width, height, data)
+			      : read_legacy(text, width, height, data);
+	    }
+	    GlobalUnlock(memory);
+	}
+	CloseClipboard();
+	return result;
+}
+
 int check_clipboard(HWND hwnd) {
-	HGLOBAL hG;
-	char *p;
-	int i, j, w, h;
-	int res = 0;
-	if (!IsClipboardFormatAvailable(CF_TEXT)) return 0;
-	OpenClipboard(hwnd);
-	hG = (HGLOBAL)GetClipboardData(CF_TEXT);
-	if (hG == NULL) {
-	    CloseClipboard();
-	    return 0;
-	}
-	p = (char *)GlobalLock(hG);
-	p = get_dec(p, &w);
-	if (!w || w > 40) goto xit;
-	p = get_dec(p, &h);
-	if (!h || h > 25) goto xit;
-	for (i = 0; i < w*h*2; i++) {
-	    p = get_hex(p, &j);
-	    if (!*p) goto xit;
-	}
-	res = 1;
-xit:	GlobalUnlock(hG);
-	CloseClipboard();
-	return res;
-}
-int receive_from_clipboard(HWND hwnd, int *wp, int *hp) {
-	HGLOBAL hG;
-	char *p;
-	int d, i, j, w, h;
-	int res = 0;
-	if (!IsClipboardFormatAvailable(CF_TEXT)) return 0;
-	OpenClipboard(hwnd);
-	hG = (HGLOBAL)GetClipboardData(CF_TEXT);
-	if (hG == NULL) {
-	    CloseClipboard();
-	    return 0;
-	}
-	p = (char *)GlobalLock(hG);
-	p = get_dec(p, &w);
-	if (!w || w > 40) goto xit;
-	p = get_dec(p, &h);
-	if (!h || h > 25) goto xit;
-	for (i = 0; i < h; i++) {
-	    for (j = 0; j < w; j++) {
-		p = get_hex(p, &d);
-		if (!*p) goto xit;
-		floaterchr[i*40+j] = d;
-	    }
-	}
-	for (i = 0; i < h; i++) {
-	    for (j = 0; j < w; j++) {
-		p = get_hex(p, &d);
-		if (!*p) goto xit;
-		floateratr[i*40+j] = d;
-	    }
-	}
-	*wp = w;
-	*hp = h;
-	res = 1;
-xit:	GlobalUnlock(hG);
-	CloseClipboard();
-	return res;
+	int width, height;
+	return receive_from_clipboard(hwnd, &width, &height, NULL);
 }
 
 void send_bitmap_to_clipboard(HWND hwnd, HDC hdc, int w, int h) {

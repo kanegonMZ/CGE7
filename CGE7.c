@@ -32,10 +32,10 @@ int isDisposalOK(void);
 extern void save_CGEdit(HANDLE);
 extern int load_CGEdit(char *);
 extern void save_palette(HANDLE);
-extern void send_to_clipboard(HWND, int, int, int, int);
-extern void floater_to_clipboard(HWND, int, int);
+extern void send_to_clipboard(HWND, int, int, int, int, int);
+extern void floater_to_clipboard(HWND, int, int, int);
 extern int check_clipboard(HWND);
-extern int receive_from_clipboard(HWND, int *, int *);
+extern int receive_from_clipboard(HWND, int *, int *, unsigned char *);
 extern void send_bitmap_to_clipboard(HWND, HDC, int, int);
 
 extern int undoInit(void);
@@ -1794,6 +1794,35 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 	return msg.wParam;
 }
 
+static INT_PTR CALLBACK CopyTextCountDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+	BOOL valid;
+	int count;
+	(void)lParam;
+
+	switch (msg) {
+	case WM_INITDIALOG:
+	    SetDlgItemInt(hwnd, IDC_COPY_TEXT_COUNT, textCopyBytes, TRUE);
+	    return TRUE;
+	case WM_COMMAND:
+	    switch (LOWORD(wParam)) {
+	    case IDOK:
+		count = (int)GetDlgItemInt(hwnd, IDC_COPY_TEXT_COUNT, &valid, TRUE);
+		if (!valid || count < 0) {
+		    MessageBeep(MB_ICONEXCLAMATION);
+		    SetFocus(GetDlgItem(hwnd, IDC_COPY_TEXT_COUNT));
+		    return TRUE;
+		}
+		textCopyBytes = count;
+		EndDialog(hwnd, IDOK);
+		return TRUE;
+	    case IDCANCEL:
+		EndDialog(hwnd, IDCANCEL);
+		return TRUE;
+	    }
+	}
+	return FALSE;
+}
+
 /*---------------------------------------------------------------------------*/
 void treatmenu(HWND hwnd, HMENU hMenu) {
 	int id, pos, cnt;
@@ -1802,6 +1831,7 @@ void treatmenu(HWND hwnd, HMENU hMenu) {
 	for (pos = 0; pos < cnt; pos++) {
 	    switch (id = GetMenuItemID(hMenu, pos)) {
 		case IDM_COPY:
+		case IDM_COPY_TEXT:
 		case IDM_CUT:
 		case IDM_FILL:
 		case IDM_HREVERSE:
@@ -1809,6 +1839,12 @@ void treatmenu(HWND hwnd, HMENU hMenu) {
 		case IDM_REDUCEVLINE:
 		case IDM_BITMAPCOPY:
 		    EnableMenuItem(hMenu, id, (selection) ? MF_ENABLED : MF_GRAYED);
+		    break;
+		case IDM_COPY_TEXT_LEGACY:
+		case IDM_COPY_TEXT_WIDTH:
+		case IDM_COPY_TEXT_COUNT:
+		    CheckMenuRadioItem(hMenu, IDM_COPY_TEXT_LEGACY, IDM_COPY_TEXT_COUNT,
+			IDM_COPY_TEXT_LEGACY + textCopyMode, MF_BYCOMMAND);
 		    break;
 		case IDM_PASTE:
 		    EnableMenuItem(hMenu, id, (check_clipboard(hwnd)) ? MF_ENABLED : MF_GRAYED);
@@ -2076,24 +2112,40 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 	    case WM_COMMAND:
 		switch (LOWORD(wParam)) {
 		    case IDM_COPY:
+		    case IDM_COPY_TEXT:
 			if (selection) {
+			    int mode = LOWORD(wParam) == IDM_COPY_TEXT ? textCopyMode : COPY_TEXT_LEGACY;
 			    if (floater) {
-				floater_to_clipboard(hwnd, selx2-selx1+1, sely2-sely1+1);
+				floater_to_clipboard(hwnd, selx2-selx1+1, sely2-sely1+1, mode);
 			    } else {
-				send_to_clipboard(hwnd, selx1, sely1, selx2, sely2);
+				send_to_clipboard(hwnd, selx1, sely1, selx2, sely2, mode);
 				hide_selection();
 			    }
 			}
 			return 0;
 
+		    case IDM_COPY_TEXT_LEGACY:
+			textCopyMode = COPY_TEXT_LEGACY;
+			return 0;
+
+		    case IDM_COPY_TEXT_WIDTH:
+			textCopyMode = COPY_TEXT_DEFB_WIDTH;
+			return 0;
+
+		    case IDM_COPY_TEXT_COUNT:
+			if (DialogBox(hInst, MAKEINTRESOURCE(IDD_COPY_TEXT_COUNT),
+			    hwnd, CopyTextCountDlgProc) == IDOK)
+			    textCopyMode = COPY_TEXT_DEFB_COUNT;
+			return 0;
+
 		    case IDM_CUT:
 			if (selection) {
 			    if (floater) {
-				floater_to_clipboard(hwnd, selx2-selx1+1, sely2-sely1+1);
+				floater_to_clipboard(hwnd, selx2-selx1+1, sely2-sely1+1, COPY_TEXT_LEGACY);
 				floater = 0;
 				hide_selection();
 			    } else {
-				send_to_clipboard(hwnd, selx1, sely1, selx2, sely2);
+				send_to_clipboard(hwnd, selx1, sely1, selx2, sely2, COPY_TEXT_LEGACY);
 				undoStartEntry();
 				fill_selection(0, 0x70);
 				hide_selection();
@@ -2102,7 +2154,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 			return 0;
 
 		    case IDM_PASTE: {
-			int w, h;
+			unsigned char data[2*40*25];
+			int w, h, dx, dy, row, col, index;
+
+			if (!receive_from_clipboard(hwnd, &w, &h, data)) return 0;
 			if (currtool != IDTBB_CURSOR) {
 			    SendMessage(hToolbar, TB_CHECKBUTTON, IDTBB_CURSOR, TRUE);
 			    currtool = IDTBB_CURSOR;
@@ -2110,15 +2165,18 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 			}
 			land_floater();
 			hide_selection();
-			i = receive_from_clipboard(hwnd, &w, &h);
-			if (i) {
-			    int dx, dy;
-			    getPastePos(w, h, &dx, &dy);
-			    show_selection(dx, dy, w+dx-1, h+dy-1);
-			    floater = 1;
-			    refresh_floater();
-			    updatescratcharea(hwnd);
+			for (row = 0; row < h; row++) {
+			    for (col = 0; col < w; col++) {
+				index = row*w + col;
+				floaterchr[row*40 + col] = data[index];
+				floateratr[row*40 + col] = data[w*h + index];
+			    }
 			}
+			getPastePos(w, h, &dx, &dy);
+			show_selection(dx, dy, w+dx-1, h+dy-1);
+			floater = 1;
+			refresh_floater();
+			updatescratcharea(hwnd);
 			return 0;
 		    }
 

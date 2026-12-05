@@ -52,6 +52,10 @@
 #define IDM_VREVERSE	1030
 #define IDM_MARKISTP	1031
 #define IDM_REDUCEVLINE	1032
+#define IDM_COPY_TEXT	1033
+#define IDM_COPY_TEXT_LEGACY	1034
+#define IDM_COPY_TEXT_WIDTH	1035
+#define IDM_COPY_TEXT_COUNT	1036
 
 #define	IDM_GRID	1040
 #define	IDM_EXPAND	1041
@@ -131,6 +135,16 @@
 
 #define	IDD_ANIM	5050
 #define IDC_SLIDER1     5051
+
+#define IDD_COPY_TEXT_COUNT	5060
+#define IDC_COPY_TEXT_COUNT	5061
+
+#define COPY_TEXT_LEGACY	0
+#define COPY_TEXT_DEFB_WIDTH	1
+#define COPY_TEXT_DEFB_COUNT	2
+
+extern int textCopyMode;
+extern int textCopyBytes;
 
 #define ID_STATUSBAR	6000
 
