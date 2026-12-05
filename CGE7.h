@@ -1,7 +1,8 @@
 #ifndef __CGE7_H__
 #define __CGE7_H__
 
-#define VERSTRING	"0.24"
+#define FORK_VERSION	"0.1"
+#define ORIGINAL_VERSION	"0.24"
 
 //#define YOKO	(8+640+10+(16*16+15*2)+8)
 //#define TATE	(8+400+8)

@@ -2559,7 +2559,9 @@ showbit3swap:		showbit3 ^= 1;
 			return 0;
 		    }
 		    case IDM_ABOUT:
-			MessageBox(hwnd, "MZ-700 Character Graphics Editor v" VERSTRING "\n\tby youkan", "About", MB_OK);
+			MessageBox(hwnd, "MZ-700 Character Graphics Editor"
+			    "\n\nFork v" FORK_VERSION "\nOriginal v" ORIGINAL_VERSION " by youkan",
+			    "About", MB_OK);
 			return 0;
 
 		    case IDM_SAVE:
