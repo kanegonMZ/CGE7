@@ -2115,11 +2115,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam) {
 			    int mode = LOWORD(wParam) == IDM_COPY_DEFB ? textCopyMode : COPY_TEXT_LEGACY;
 			    int w = selx2-selx1+1;
 
-			    if (mode == COPY_TEXT_DEFB_GROUPED && textCopyBytes > 0 && textCopyBytes < w) {
-				MessageBox(hwnd, "選択範囲の横幅以上のバイト数、または 0 を指定してください。",
-				    "DEFB形式でコピー", MB_OK | MB_ICONEXCLAMATION);
+			    if (mode == COPY_TEXT_DEFB_GROUPED && textCopyBytes > 0 && textCopyBytes < w)
 				return 0;
-			    }
 			    if (floater) {
 				floater_to_clipboard(hwnd, w, sely2-sely1+1, mode);
 			    } else {
