@@ -1,0 +1,36 @@
+# Run with nmake /f Makefile.msvc in the x86 Native Tools Command Prompt.
+BUILD_DIR = build
+TARGET = $(BUILD_DIR)\CGE7.exe
+RESOURCE = $(BUILD_DIR)\CGE7.res
+OBJECTS = $(BUILD_DIR)\CGE7.obj $(BUILD_DIR)\vram.obj $(BUILD_DIR)\cpal.obj \
+          $(BUILD_DIR)\saveload.obj $(BUILD_DIR)\undobuf.obj $(BUILD_DIR)\strinput.obj \
+          $(BUILD_DIR)\anim.obj $(BUILD_DIR)\config.obj
+
+!IF EXIST(mz700fon.dat)
+FONT = $(BUILD_DIR)\mz700fon.dat
+!ENDIF
+
+CFLAGS = /nologo /source-charset:.932 /execution-charset:.932
+RFLAGS = /nologo /c 932 /d TRACKBAR_CLASS=\"msctls_trackbar32\"
+LIBS = user32.lib gdi32.lib comctl32.lib comdlg32.lib shell32.lib shlwapi.lib msimg32.lib
+
+all: $(TARGET) $(FONT)
+
+$(TARGET): $(OBJECTS) $(RESOURCE)
+	link /nologo /subsystem:windows /out:$@ $(OBJECTS) $(RESOURCE) $(LIBS)
+
+$(OBJECTS): CGE7.h cpal.h Makefile.msvc
+
+{.}.c{$(BUILD_DIR)}.obj:
+	@if not exist "$(BUILD_DIR)\." mkdir "$(BUILD_DIR)"
+	cl $(CFLAGS) /c /Fo$@ $<
+
+$(RESOURCE): CGE7.rc CGE7.h buttons.bmp cge7.ico cge7s.ico Makefile.msvc
+	@if not exist "$(BUILD_DIR)\." mkdir "$(BUILD_DIR)"
+	rc $(RFLAGS) /fo $@ CGE7.rc
+
+!IF EXIST(mz700fon.dat)
+$(FONT): mz700fon.dat
+	@if not exist "$(BUILD_DIR)\." mkdir "$(BUILD_DIR)"
+	copy /y mz700fon.dat $@
+!ENDIF
