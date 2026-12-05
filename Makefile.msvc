@@ -1,6 +1,8 @@
 # Run with nmake /f Makefile.msvc in the x86 Native Tools Command Prompt.
 BUILD_DIR = build
+BIN_DIR = bin
 TARGET = $(BUILD_DIR)\CGE7.exe
+BIN_EXE = $(BIN_DIR)\CGE7.exe
 RESOURCE = $(BUILD_DIR)\CGE7.res
 OBJECTS = $(BUILD_DIR)\CGE7.obj $(BUILD_DIR)\vram.obj $(BUILD_DIR)\cpal.obj \
           $(BUILD_DIR)\saveload.obj $(BUILD_DIR)\undobuf.obj $(BUILD_DIR)\strinput.obj \
@@ -14,7 +16,11 @@ CFLAGS = /nologo /source-charset:.932 /execution-charset:.932
 RFLAGS = /nologo /c 932 /d TRACKBAR_CLASS=\"msctls_trackbar32\"
 LIBS = user32.lib gdi32.lib comctl32.lib comdlg32.lib shell32.lib shlwapi.lib msimg32.lib
 
-all: $(TARGET) $(FONT)
+all: $(BIN_EXE) $(FONT)
+
+$(BIN_EXE): $(TARGET)
+	@if not exist "$(BIN_DIR)\." mkdir "$(BIN_DIR)"
+	copy /y "$(TARGET)" "$@"
 
 $(TARGET): $(OBJECTS) $(RESOURCE)
 	link /nologo /subsystem:windows /out:$@ $(OBJECTS) $(RESOURCE) $(LIBS)
